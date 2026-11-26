@@ -45,8 +45,12 @@ fi
 
 export LC_ALL="C"
 
-# Clone to fix build on minimal manifest
-git clone https://android.googlesource.com/platform/external/gflags/ -b android-12.1.0_r4 external/gflags
+# Clone to fix build on minimal manifest.  The TWRP manifest already syncs
+# external/gflags at refs/tags/android-12.1.0_r4, so only clone when building
+# without a manifest; an unconditional clone fails on an existing directory.
+if [ ! -d external/gflags/.git ]; then
+    git clone https://android.googlesource.com/platform/external/gflags/ -b android-12.1.0_r4 external/gflags
+fi
 
 # Patches
 RET=0
