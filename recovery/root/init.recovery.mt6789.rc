@@ -2,6 +2,16 @@ import /init.tee.rc
 import /init.custom.rc
 import /init.vibrator.rc
 
+on early-init
+    # Android 14 .. 17+ downgrade guards.  vold/keystore2 compare the build's
+    # security patch and release against the values recorded in the /data
+    # metadata before unwrapping the FBE key, so a newer ROM must never look
+    # older than that metadata.  These three values mirror
+    # PLATFORM_SECURITY_PATCH / PLATFORM_VERSION in BoardConfig.mk.
+    exec - root -- /system/bin/resetprop ro.build.version.security_patch 2099-12-31
+    exec - root -- /system/bin/resetprop ro.vendor.build.security_patch 2099-12-31
+    exec - root -- /system/bin/resetprop ro.build.version.release 99.87.36
+
 on init
     setprop sys.usb.configfs 1
     setprop sys.usb.controller "musb-hdrc"
@@ -81,8 +91,14 @@ service vendor.gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper@1.0-ser
 
 service vendor.keymint-trustonic /vendor/bin/hw/android.hardware.security.keymint-service.trustonic
     class early_hal
-    interface android.hardware.keymaster@4.0::IKeymasterDevice default
-    interface android.hardware.keymaster@4.1::IKeymasterDevice default
+    # The Trustonic binary is an AIDL KeyMint v1 service (it links
+    # android.hardware.security.keymint-V1-ndk_platform.so and registers
+    # IKeyMintDevice/default with servicemanager).  The old HIDL
+    # keymaster@4.0/4.1 declarations never matched anything and made lazy
+    # hwservicemanager lookups fail, so declare the interfaces it really
+    # implements.
+    interface aidl android.hardware.security.keymint.IKeyMintDevice/default
+    interface aidl android.hardware.security.keymint.IRemotelyProvisionedComponent/default
     user nobody
     seclabel u:r:recovery:s0
 
