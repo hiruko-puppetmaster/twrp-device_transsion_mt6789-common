@@ -28,6 +28,20 @@ on fs
     wait /dev/block/platform/soc/11270000.ufshci
     symlink /dev/block/platform/soc/11270000.ufshci /dev/block/bootdevice
 
+    # Trustonic TEE: mcDriverDaemon keeps its SFS under /mnt/vendor/persist.
+    # hwservicemanager.ready fires during 'on init', before this block and
+    # before the old 'on boot' mount in init.custom.rc, so the daemon used to
+    # start against an empty mountpoint.  Mount persist and create the
+    # registry directory first, then start the daemon and both crypto HALs
+    # explicitly: TWRP never triggers class_start early_hal.
+    mkdir /mnt/vendor/persist 0771 system system
+    wait /dev/block/by-name/persist
+    mount ext4 /dev/block/by-name/persist /mnt/vendor/persist rw
+    mkdir /mnt/vendor/persist/mcRegistry 0771 system system
+    start mobicore
+    start vendor.keymint-trustonic
+    start vendor.gatekeeper-1-0
+
 # We need vold early for metadata encryption
 on early-fs
     start vold
@@ -106,7 +120,9 @@ on property:crypto.ready=1
     start vendor.keymint-trustonic
 
 on property:hwservicemanager.ready=true
-    start mobicore
+    # Retry the two service-manager clients in case the on fs start raced the
+    # managers.  mobicore is deliberately NOT started here: it needs
+    # /mnt/vendor/persist, which is only mounted in on fs.
     start vendor.gatekeeper-1-0
     start vendor.keymint-trustonic
 

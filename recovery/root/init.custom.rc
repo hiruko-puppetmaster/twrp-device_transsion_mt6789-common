@@ -1,4 +1,3 @@
- on boot
- #Added Manual For Trustonic
-    mkdir /mnt/vendor/persist
-    mount ext4 /dev/block/by-name/persist /mnt/vendor/persist rw
+# /mnt/vendor/persist is mounted in init.recovery.mt6789.rc's on fs block,
+# before mcDriverDaemon starts.  Do not mount it again here: a second mount
+# of the same ext4 partition only logs EBUSY.
